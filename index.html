@@ -106,7 +106,7 @@
                 </button>
                 <div class="flex items-center gap-2 mt-4 text-xs text-gray-500 justify-center">
                     <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                    <span id="status-text">Connected to Binance API</span>
+                    <span id="status-text">Connecting to Binance...</span>
                 </div>
             </div>
         </aside>
@@ -200,15 +200,53 @@
         }
 
         // --- API Fetching & Math ---
+        function setStatus(message, tone = 'neutral') {
+            const statusEl = document.getElementById('status-text');
+            const colors = {
+                neutral: 'text-gray-500',
+                loading: 'text-yellow-500',
+                success: 'text-brand-500',
+                error: 'text-red-500'
+            };
+            statusEl.innerText = message;
+            statusEl.className = `text-xs ${colors[tone]}`;
+        }
+
+        async function fetchBinanceJSON(path, params) {
+            const url = new URL(`https://api.binance.com/api/v3/${path}`);
+            url.search = new URLSearchParams(params);
+
+            const response = await fetch(url);
+            if (response.status === 451) {
+                throw new Error('Binance is unavailable in this region (HTTP 451).');
+            }
+            let data;
+            try {
+                data = await response.json();
+            } catch {
+                throw new Error(`Binance returned an invalid response (HTTP ${response.status}).`);
+            }
+
+            if (!response.ok) {
+                throw new Error(data.msg || `Binance API returned HTTP ${response.status}.`);
+            }
+            return data;
+        }
+
         async function fetchData() {
             if (state.isFetching) return;
             state.isFetching = true;
-            document.getElementById('status-text').innerText = "Fetching data...";
+            setStatus('Fetching data...', 'loading');
 
             try {
-                const response = await fetch(`https://api.binance.com/api/v3/klines?symbol=${state.symbol}&interval=${state.timeframe}&limit=200`);
-                if (!response.ok) throw new Error("API Error");
-                const data = await response.json();
+                const data = await fetchBinanceJSON('klines', {
+                    symbol: state.symbol,
+                    interval: state.timeframe,
+                    limit: '200'
+                });
+                if (!Array.isArray(data) || data.length < 15) {
+                    throw new Error('Binance returned too little candle data.');
+                }
 
                 // Parse Binance data
                 const parsed = data.map(d => ({
@@ -221,11 +259,15 @@
                 }));
 
                 calculateIndicators(parsed);
-                document.getElementById('status-text').innerText = "Live Data Active";
+                setStatus('Live Data Active', 'success');
             } catch (error) {
                 console.error(error);
-                document.getElementById('status-text').innerText = "Error fetching data";
-                document.getElementById('status-text').classList.add('text-red-500');
+                const message = error.message.includes('HTTP 451')
+                    ? 'Binance is unavailable in this region (HTTP 451).'
+                    : error instanceof TypeError
+                        ? 'Unable to reach Binance. Check your network, browser extensions, or CORS settings.'
+                        : error.message;
+                setStatus(message, 'error');
             } finally {
                 state.isFetching = false;
             }
@@ -407,8 +449,9 @@
         // Mini Ticker Fetch
         async function updateTicker() {
             try {
-                const res = await fetch('https://api.binance.com/api/v3/ticker/price?symbols=["BTCUSDT","ETHUSDT","SOLUSDT"]');
-                const data = await res.json();
+                const data = await fetchBinanceJSON('ticker/price', {
+                    symbols: JSON.stringify(['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
+                });
                 data.forEach(coin => {
                     const id = coin.symbol.replace('USDT', '').toLowerCase();
                     const el = document.getElementById(`tick-${id}`);
@@ -416,7 +459,7 @@
                         el.innerText = `$${parseFloat(coin.price).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
                     }
                 });
-            } catch (e) { console.error("Ticker error", e); }
+            } catch (error) { console.error("Ticker error", error); }
         }
     </script>
 </body>

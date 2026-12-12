@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chart Signal Bot MVP</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 0 16px;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+    h1 { color: #38bdf8; }
+    form {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      margin: 24px 0;
+    }
+    input, button {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e5e7eb;
+    }
+    button {
+      background: #0284c7;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    pre {
+      background: #020617;
+      padding: 16px;
+      border-radius: 12px;
+      overflow-x: auto;
+      border: 1px solid #334155;
+    }
+    .warn {
+      color: #fbbf24;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Chart Signal Bot MVP</h1>
+  <p class="warn">
+    Educational only. No live trading. Not financial advice.
+  </p>
+
+  <form action="/analyze" method="post">
+    <input name="symbol" placeholder="Symbol e.g. BTC-USD, AAPL" value="BTC-USD" required />
+    <input name="period" placeholder="Period e.g. 1y, 2y" value="1y" />
+    <input name="interval" placeholder="Interval e.g. 1d, 1h" value="1d" />
+    <button type="submit">Analyze</button>
+  </form>
+
+  {% if result %}
+    <h2>Result</h2>
+    <pre>{{ result }}</pre>
+  {% endif %}
+
+  <h2>API examples</h2>
+  <pre>/api/analyze?symbol=BTC-USD&amp;period=1y&amp;interval=1d
+/api/backtest?symbol=BTC-USD&amp;period=2y&amp;interval=1d</pre>
+</body>
+</html>
